@@ -1,0 +1,912 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Extreme Drive - Obstacle Course</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: #10131c;
+    color: white;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+}
+
+.game {
+    position: relative;
+    width: min(100vw, 500px);
+    height: 100dvh;
+    max-height: 900px;
+    overflow: hidden;
+    background: #222;
+    border: 2px solid #454b5b;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.hud {
+    position: absolute;
+    top: 12px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    z-index: 3;
+}
+
+.stat {
+    padding: 10px;
+    border-radius: 8px;
+    background: #000b;
+    border: 1px solid #ffffff30;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.stat span {
+    color: #ffcc00;
+}
+
+.nitro {
+    position: absolute;
+    top: 65px;
+    left: 12px;
+    width: 125px;
+    height: 10px;
+    background: #333;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+#nitroBar {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #00d9ff, #0066ff);
+}
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    background: #080c19eF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    text-align: center;
+    padding: 20px;
+}
+
+.menu {
+    max-width: 380px;
+}
+
+h1 {
+    font-size: 38px;
+    color: #ffcc00;
+    text-shadow: 0 0 15px #ff8800;
+    margin-bottom: 12px;
+}
+
+p {
+    line-height: 1.7;
+    color: #ddd;
+    margin: 12px 0;
+}
+
+button {
+    background: #ffcc00;
+    color: #111;
+    font-size: 17px;
+    font-weight: bold;
+    border: none;
+    border-radius: 10px;
+    padding: 14px 25px;
+    margin: 10px 5px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #ff9900;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.touch-controls {
+    position: absolute;
+    bottom: 20px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 20px;
+    z-index: 5;
+    pointer-events: none;
+}
+
+.pad {
+    display: flex;
+    gap: 12px;
+}
+
+.control {
+    width: 62px;
+    height: 62px;
+    padding: 0;
+    margin: 0;
+    border-radius: 50%;
+    background: #0009;
+    border: 2px solid #fff9;
+    color: white;
+    font-size: 25px;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+}
+
+.control:active {
+    background: #ffcc00;
+    color: #111;
+}
+
+.nitro-btn {
+    width: 72px;
+    height: 72px;
+    background: #007bffbb;
+    border-color: #55ddff;
+    font-size: 14px;
+}
+
+.help {
+    font-size: 12px;
+    color: #aaa;
+}
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+<canvas id="canvas"></canvas>
+
+<div class="hud">
+    <div class="stat">SCORE<br><span id="score">0</span></div>
+    <div class="stat">BEST<br><span id="best">0</span></div>
+    <div class="stat">SPEED<br><span id="speed">0</span></div>
+    <div class="stat">COINS<br><span id="coins">0</span></div>
+</div>
+
+<div class="nitro">
+    <div id="nitroBar"></div>
+</div>
+
+<div class="overlay" id="startScreen">
+    <div class="menu">
+        <h1>EXTREME DRIVE</h1>
+        <p>ULTIMATE OBSTACLE COURSE</p>
+        <p>
+            Dodge traffic, collect coins, avoid oil slicks
+            and use nitro to survive!
+        </p>
+        <p>
+            ← → Steer<br>
+            ↑ Accelerate<br>
+            ↓ Brake<br>
+            SPACE Nitro
+        </p>
+        <p class="help">Mobile players can use the touch controls.</p>
+        <button id="startBtn">START GAME</button>
+    </div>
+</div>
+
+<div class="overlay hidden" id="gameOverScreen">
+    <div class="menu">
+        <h1 style="color:#ff4444">CRASH!</h1>
+        <p>Your journey has ended.</p>
+        <p>Score: <span id="finalScore">0</span></p>
+        <p>Coins: <span id="finalCoins">0</span></p>
+        <p>Best: <span id="finalBest">0</span></p>
+        <button id="restartBtn">PLAY AGAIN</button>
+    </div>
+</div>
+
+<div class="touch-controls">
+    <div class="pad">
+        <button class="control" id="left">◀</button>
+        <button class="control" id="right">▶</button>
+    </div>
+    <button class="control nitro-btn" id="nitro">NITRO</button>
+</div>
+
+</div>
+
+<script>
+"use strict";
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const $ = id => document.getElementById(id);
+
+let W = 500;
+let H = 900;
+let dpr = 1;
+
+let running = false;
+let raf = null;
+let lastTime = 0;
+
+let player;
+let objects = [];
+let particles = [];
+
+let score = 0;
+let coins = 0;
+let speed = 5;
+let roadOffset = 0;
+let spawnTimer = 0;
+let coinTimer = 0;
+let oilTimer = 0;
+
+let nitro = 100;
+let nitroActive = false;
+let oilEffect = 0;
+
+let best = loadBest();
+
+const keys = {};
+const touch = {
+    left: false,
+    right: false,
+    nitro: false
+};
+
+function loadBest() {
+    try {
+        return Number(localStorage.getItem("extremeDriveBest")) || 0;
+    } catch {
+        return 0;
+    }
+}
+
+function saveBest(value) {
+    try {
+        localStorage.setItem("extremeDriveBest", String(value));
+    } catch {}
+}
+
+function resize() {
+    const rect = canvas.getBoundingClientRect();
+
+    W = rect.width;
+    H = rect.height;
+
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (player) {
+        player.x = Math.max(
+            roadLeft() + player.w / 2,
+            Math.min(
+                roadRight() - player.w / 2,
+                player.x
+            )
+        );
+
+        player.y = H - Math.max(125, H * 0.17);
+    }
+
+    draw();
+}
+
+window.addEventListener("resize", resize);
+
+function roadWidth() {
+    return W * 0.76;
+}
+
+function roadLeft() {
+    return (W - roadWidth()) / 2;
+}
+
+function roadRight() {
+    return roadLeft() + roadWidth();
+}
+
+function laneCenter(lane) {
+    return roadLeft() + roadWidth() * (lane + 0.5) / 3;
+}
+
+function resetGame() {
+    player = {
+        x: W / 2,
+        y: H - Math.max(125, H * 0.17),
+        w: 44,
+        h: 78,
+        vx: 0
+    };
+
+    objects = [];
+    particles = [];
+
+    score = 0;
+    coins = 0;
+    speed = 5;
+
+    roadOffset = 0;
+    spawnTimer = 0;
+    coinTimer = 0;
+    oilTimer = 0;
+
+    nitro = 100;
+    nitroActive = false;
+    oilEffect = 0;
+}
+
+function startGame() {
+    cancelAnimationFrame(raf);
+
+    resetGame();
+
+    running = true;
+    lastTime = 0;
+
+    $("startScreen").classList.add("hidden");
+    $("gameOverScreen").classList.add("hidden");
+
+    raf = requestAnimationFrame(loop);
+}
+
+function endGame() {
+    if (!running) return;
+
+    running = false;
+    nitroActive = false;
+
+    const final = Math.floor(score);
+
+    if (final > best) {
+        best = final;
+        saveBest(best);
+    }
+
+    $("finalScore").textContent = final;
+    $("finalCoins").textContent = coins;
+    $("finalBest").textContent = best;
+
+    $("gameOverScreen").classList.remove("hidden");
+}
+
+$("startBtn").addEventListener("click", startGame);
+$("restartBtn").addEventListener("click", startGame);
+
+window.addEventListener("keydown", e => {
+    const k = e.key.toLowerCase();
+
+    if (
+        k.startsWith("arrow") ||
+        k === " " ||
+        k === "w" ||
+        k === "a" ||
+        k === "s" ||
+        k === "d"
+    ) {
+        e.preventDefault();
+    }
+
+    keys[k] = true;
+});
+
+window.addEventListener("keyup", e => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+window.addEventListener("blur", () => {
+    Object.keys(keys).forEach(k => keys[k] = false);
+
+    touch.left = false;
+    touch.right = false;
+    touch.nitro = false;
+});
+
+function bindTouch(id, prop) {
+    const el = $(id);
+
+    el.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        touch[prop] = true;
+
+        try {
+            el.setPointerCapture(e.pointerId);
+        } catch {}
+    });
+
+    const release = () => {
+        touch[prop] = false;
+    };
+
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("lostpointercapture", release);
+}
+
+bindTouch("left", "left");
+bindTouch("right", "right");
+bindTouch("nitro", "nitro");
+
+function isLeft() {
+    return keys["arrowleft"] || keys["a"] || touch.left;
+}
+
+function isRight() {
+    return keys["arrowright"] || keys["d"] || touch.right;
+}
+
+function isUp() {
+    return keys["arrowup"] || keys["w"];
+}
+
+function isDown() {
+    return keys["arrowdown"] || keys["s"];
+}
+
+function isNitro() {
+    return keys[" "] || touch.nitro;
+}
+
+function drawRoad() {
+    // Grass
+    ctx.fillStyle = "#23752e";
+    ctx.fillRect(0, 0, W, H);
+
+    const rw = roadWidth();
+    const rx = roadLeft();
+
+    // Asphalt
+    ctx.fillStyle = "#34363b";
+    ctx.fillRect(rx, 0, rw, H);
+
+    // Road edge strips
+    ctx.fillStyle = "#eee";
+    ctx.fillRect(rx, 0, 5, H);
+    ctx.fillRect(rx + rw - 5, 0, 5, H);
+
+    // Roadside red/white stripes
+    for (let y = -80; y < H + 80; y += 80) {
+        const sy = ((y + roadOffset) % (H + 80) + H + 80) % (H + 80);
+
+        ctx.fillStyle = "#ff3030";
+        ctx.fillRect(rx - 12, sy, 12, 40);
+        ctx.fillRect(rx + rw, sy, 12, 40);
+    }
+
+    // Lane markings
+    ctx.fillStyle = "#ddd8a4";
+
+    for (let lane = 1; lane < 3; lane++) {
+        const x = rx + rw * lane / 3;
+
+        for (let y = -100; y < H + 100; y += 120) {
+            const sy = ((y + roadOffset) % (H + 120) + H + 120) % (H + 120);
+
+            ctx.fillRect(x - 2, sy, 4, 52);
+        }
+    }
+
+    // Grass scenery
+    for (let y = -50; y < H + 50; y += 100) {
+        const sy = ((y + roadOffset) % (H + 100) + H + 100) % (H + 100);
+
+        ctx.fillStyle = "#145520";
+        ctx.fillRect(rx - 35, sy, 12, 25);
+        ctx.fillRect(rx + rw + 23, sy, 12, 25);
+    }
+}
+
+function drawCar(x, y, w, h, color, enemy = false) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Shadow
+    ctx.fillStyle = "#0006";
+    ctx.fillRect(-w/2 + 4, 5, w, h);
+
+    // Tires
+    ctx.fillStyle = "#111";
+
+    ctx.fillRect(-w/2 - 3, 12, 7, 20);
+    ctx.fillRect(w/2 - 4, 12, 7, 20);
+
+    ctx.fillRect(-w/2 - 3, h - 27, 7, 20);
+    ctx.fillRect(w/2 - 4, h - 27, 7, 20);
+
+    // Body
+    ctx.fillStyle = color;
+
+    ctx.beginPath();
+    ctx.moveTo(-w/2, h);
+    ctx.lineTo(-w/2 + 5, 20);
+    ctx.lineTo(-w/2 + 12, 2);
+    ctx.lineTo(w/2 - 12, 2);
+    ctx.lineTo(w/2 - 5, 20);
+    ctx.lineTo(w/2, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cabin
+    ctx.fillStyle = enemy ? "#152e3a" : "#73d9ff";
+
+    ctx.beginPath();
+    ctx.moveTo(-w/2 + 10, 23);
+    ctx.lineTo(w/2 - 10, 23);
+    ctx.lineTo(w/2 - 12, 43);
+    ctx.lineTo(-w/2 + 12, 43);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#183746";
+    ctx.fillRect(-w/2 + 12, 52, w - 24, 12);
+
+    // Lights
+    ctx.fillStyle = enemy ? "#ff2222" : "#fff7a8";
+
+    if (enemy) {
+        ctx.fillRect(-w/2 + 5, h - 10, 9, 7);
+        ctx.fillRect(w/2 - 14, h - 10, 9, 7);
+    } else {
+        ctx.fillRect(-w/2 + 5, 5, 9, 8);
+        ctx.fillRect(w/2 - 14, 5, 9, 8);
+    }
+
+    ctx.restore();
+}
+
+function spawnTraffic() {
+    const lane = Math.floor(Math.random() * 3);
+
+    objects.push({
+        type: "car",
+        x: laneCenter(lane),
+        y: -100,
+        w: 43,
+        h: 76,
+        color: ["#ff3333", "#00aaff", "#ffaa00", "#bb44ff"]
+            [Math.floor(Math.random() * 4)],
+        lane
+    });
+}
+
+function spawnBarrier() {
+    const lane = Math.floor(Math.random() * 3);
+
+    objects.push({
+        type: "barrier",
+        x: laneCenter(lane),
+        y: -60,
+        w: 65,
+        h: 32,
+        lane
+    });
+}
+
+function spawnCoin() {
+    const lane = Math.floor(Math.random() * 3);
+
+    objects.push({
+        type: "coin",
+        x: laneCenter(lane),
+        y: -30,
+        w: 26,
+        h: 26
+    });
+}
+
+function spawnOil() {
+    const lane = Math.floor(Math.random() * 3);
+
+    objects.push({
+        type: "oil",
+        x: laneCenter(lane),
+        y: -50,
+        w: 60,
+        h: 45
+    });
+}
+
+function drawObject(ob) {
+    if (ob.type === "car") {
+        drawCar(ob.x, ob.y, ob.w, ob.h, ob.color, true);
+    }
+
+    if (ob.type === "barrier") {
+        ctx.fillStyle = "#ff9200";
+        ctx.fillRect(ob.x - ob.w/2, ob.y, ob.w, ob.h);
+
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(ob.x - ob.w/2 + 5, ob.y + 4, 12, ob.h - 8);
+        ctx.fillRect(ob.x + ob.w/2 - 17, ob.y + 4, 12, ob.h - 8);
+    }
+
+    if (ob.type === "coin") {
+        ctx.fillStyle = "#ffcc00";
+
+        ctx.beginPath();
+        ctx.arc(ob.x, ob.y + ob.h/2, ob.w/2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#fff4a1";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = "#9b6500";
+        ctx.font = "bold 18px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("$", ob.x, ob.y + ob.h/2 + 6);
+    }
+
+    if (ob.type === "oil") {
+        ctx.fillStyle = "#101018";
+
+        ctx.beginPath();
+        ctx.ellipse(ob.x, ob.y + ob.h/2, ob.w/2, ob.h/2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#4444aa";
+        ctx.beginPath();
+        ctx.ellipse(ob.x - 5, ob.y + ob.h/2 - 3, ob.w/4, ob.h/5, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function hitbox(obj) {
+    return {
+        left: obj.x - obj.w * 0.30,
+        right: obj.x + obj.w * 0.30,
+        top: obj.y + obj.h * 0.12,
+        bottom: obj.y + obj.h * 0.88
+    };
+}
+
+function overlaps(a, b) {
+    return (
+        a.left < b.right &&
+        a.right > b.left &&
+        a.top < b.bottom &&
+        a.bottom > b.top
+    );
+}
+
+function update(dt) {
+    const t = Math.min(dt / 16.667, 2.5);
+
+    let baseSpeed = 5;
+
+    if (isUp()) baseSpeed += 2;
+    if (isDown()) baseSpeed -= 2;
+
+    baseSpeed = Math.max(3, Math.min(baseSpeed, 10));
+
+    nitroActive = isNitro() && nitro > 0;
+
+    if (nitroActive) {
+        nitro -= 0.45 * t;
+        baseSpeed += 5;
+    } else {
+        nitro += 0.12 * t;
+    }
+
+    nitro = Math.max(0, Math.min(100, nitro));
+
+    speed = baseSpeed;
+
+    const steering = isLeft() ? -1 : isRight() ? 1 : 0;
+
+    const steeringPower = oilEffect > 0 ? 1.8 : 5.5;
+
+    player.x += steering * steeringPower * t;
+
+    // Stay on road
+    player.x = Math.max(
+        roadLeft() + player.w/2 + 8,
+        Math.min(
+            roadRight() - player.w/2 - 8,
+            player.x
+        )
+    );
+
+    if (oilEffect > 0) {
+        oilEffect -= dt;
+
+        // Oil temporarily adds a small drifting effect
+        player.x += Math.sin(performance.now() / 90) * 1.2 * t;
+    }
+
+    roadOffset += speed * t * 1.5;
+
+    spawnTimer += dt;
+    coinTimer += dt;
+    oilTimer += dt;
+
+    if (spawnTimer > Math.max(450, 1150 - speed * 55)) {
+        if (Math.random() < 0.7) {
+            spawnTraffic();
+        } else {
+            spawnBarrier();
+        }
+
+        spawnTimer = 0;
+    }
+
+    if (coinTimer > 1400) {
+        spawnCoin();
+        coinTimer = 0;
+    }
+
+    if (oilTimer > 3500) {
+        if (Math.random() < 0.55) spawnOil();
+        oilTimer = 0;
+    }
+
+    const ph = hitbox(player);
+
+    for (const ob of objects) {
+        ob.y += speed * t;
+
+        if (ob.type === "coin") {
+            const coinBox = {
+                left: ob.x - 13,
+                right: ob.x + 13,
+                top: ob.y,
+                bottom: ob.y + 26
+            };
+
+            if (overlaps(ph, coinBox)) {
+                ob.collected = true;
+                coins++;
+                score += 50;
+
+                for (let i = 0; i < 8; i++) {
+                    particles.push({
+                        x: ob.x,
+                        y: ob.y,
+                        vx: (Math.random() - 0.5) * 5,
+                        vy: (Math.random() - 0.5) * 5,
+                        life: 25,
+                        color: "#ffcc00"
+                    });
+                }
+            }
+        }
+
+        if (ob.type === "oil") {
+            const oilBox = {
+                left: ob.x - ob.w/2,
+                right: ob.x + ob.w/2,
+                top: ob.y,
+                bottom: ob.y + ob.h
+            };
+
+            if (overlaps(ph, oilBox)) {
+                ob.collected = true;
+                oilEffect = 1800;
+            }
+        }
+
+        if (ob.type === "car" || ob.type === "barrier") {
+            const oh = hitbox(ob);
+
+            if (overlaps(ph, oh)) {
+                endGame();
+                return;
+            }
+        }
+    }
+
+    objects = objects.filter(ob => ob.y < H + 120 && !ob.collected);
+
+    particles.forEach(p => {
+        p.x += p.vx * t;
+        p.y += p.vy * t;
+        p.life -= t;
+    });
+
+    particles = particles.filter(p => p.life > 0);
+
+    score += speed * t * 0.12;
+}
+
+function drawParticles() {
+    particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life / 25);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, 5, 5);
+    });
+
+    ctx.globalAlpha = 1;
+}
+
+function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    drawRoad();
+
+    objects.forEach(drawObject);
+
+    drawParticles();
+
+    if (player) {
+        drawCar(
+            player.x,
+            player.y,
+            player.w,
+            player.h,
+            nitroActive ? "#00ddff" : "#00aaff"
+        );
+    }
+
+    // Nitro flame
+    if (nitroActive && player) {
+        ctx.fillStyle = "#00ccff";
+
+        ctx.beginPath();
+        ctx.moveTo(player.x - 9, player.y + player.h);
+        ctx.lineTo(player.x, player.y + player.h + 25 + Math.random() * 12);
+        ctx.lineTo(player.x + 9, player.y + player.h);
+        ctx.fill();
+    }
+
+    $("score").textContent = Math.floor(score);
+    $("best").textContent = best;
+    $("speed").textContent = Math.floor(speed * 15) + " km/h";
+    $("coins").textContent = coins;
+
+    $("nitroBar").style.width = nitro + "%";
+}
+
+function loop(time) {
+    if (!running) return;
+
+    const dt = lastTime ? time - lastTime : 16.667;
+    lastTime = time;
+
+    update(dt);
+
+    draw();
+
+    if (running) {
+        raf = requestAnimationFrame(loop);
+    }
+}
+
+// Initial setup
+resize();
+resetGame();
+draw();
+
+</script>
+
+</body>
+</html>
